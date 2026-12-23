@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a0e14">
+<link rel="apple-touch-icon" href="https://gt077215575-cpu.github.io/GT077215575/icon-192.png">
+<link rel="icon" href="https://gt077215575-cpu.github.io/GT077215575/icon-192.png">
+<title>庫存查詢 / 下單</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#0a0e14;color:#e2e8f0;text-align:center;font-size:16px;line-height:1.7}a,button{display:inline-block;margin:14px 6px 0;padding:11px 20px;border-radius:10px;border:0;background:#c2410c;color:#fff;text-decoration:none;font-size:16px;font-family:inherit}a{background:#374151}</style>
+</head>
+<body>
+<div id="m">讀取中…</div>
+<script>
+/* 庫存查詢的外殼。畫面、庫存、權限都在 Google 那邊,這裡沒有價格、庫存、密碼或客戶資料。
+   打開時跟 Google 要畫面來顯示;畫面裡每個 google.script.run 都改成送到 API。 */
+(function(){
+  var API='https://script.google.com/macros/s/AKfycbw3NJyZIf1HdXFpXMoiXa_O-_E46PkZKjKyMwoHQxeRx5yAgZHI4DJdc1l7YFbjuhQy/exec';
+  var KEYS=['q','fb','fm','fk','ff','fx','code','state','error'], ps=new URLSearchParams(location.search), p={}, isLogin=false;
+  /* 這幾種舊連結由原本的網頁處理 */
+  if(ps.get('mode')||ps.get('lite')||ps.get('cust')||ps.get('et')||ps.get('ek')){ location.replace(API+location.search); return; }
+  KEYS.forEach(function(k){ var v=ps.get(k); if(v) p[k]=v; });
+  isLogin=!!(p.state&&(p.code||p.error)); if(!isLogin){ delete p.code; delete p.state; delete p.error; }
+
+  /* 放進畫面裡的小程式:取代 google.script.run */
+  function shim(API){
+    function make(ok,bad,uo){
+      return new Proxy({},{get:function(t,name){
+        if(name==='withSuccessHandler') return function(f){ return make(f,bad,uo); };
+        if(name==='withFailureHandler') return function(f){ return make(ok,f,uo); };
+        if(name==='withUserObject') return function(o){ return make(ok,bad,o); };
+        if(typeof name!=='string') return undefined;
+        return function(){
+          var a=Array.prototype.slice.call(arguments);
+          fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({gw:1,op:'call',fn:name,a:a}),credentials:'omit',redirect:'follow'})
+            .then(function(r){ return r.text(); })
+            .then(function(t){ var d; try{ d=JSON.parse(t); }catch(e){ throw new Error('伺服器忙碌,請稍後再試'); } if(!d||!d.ok) throw new Error((d&&d.e)||'伺服器錯誤'); return d.r; })
+            .then(function(r){ if(ok) setTimeout(function(){ ok(r,uo); },0); },function(e){ if(e&&e.name==='TypeError') e=new Error(/^(submitOrder|modifyOrder|custDeleteOrder|orders(Save|Merge|SetStatus)|import|adminUserSave)/.test(name)?'網路中斷,不確定有沒有送出。請先到訂單頁確認,沒有再送一次':'網路連線失敗,請再試一次'); if(bad) setTimeout(function(){ bad(e,uo); },0); });
+        };
+      }});
+    }
+    window.google={script:{get run(){ return make(null,null); },host:{close:function(){},setHeight:function(){},setWidth:function(){}}}};
+  }
+
+  function show(html){
+    /* 登入碼不要留在網址上(轉傳給別人也沒用) */
+    if(isLogin){ try{ history.replaceState(null,'',location.pathname); }catch(e){} }
+    var head=['robots','theme-color'].map(function(n){ return document.querySelector('meta[name="'+n+'"]').outerHTML; }).join('')+
+      document.querySelector('link[rel="apple-touch-icon"]').outerHTML+document.querySelector('link[rel="icon"]').outerHTML+
+      '<script>('+shim.toString()+')('+JSON.stringify(API)+');<\/script>';
+    html=html.replace('<head>',function(){ return '<head>'+head; }).replace('<title>庫存查詢</title>','<title>庫存查詢 / 下單</title>');
+    document.open(); document.write(html); document.close();
+  }
+  function fail(){
+    var m=document.getElementById('m');
+    m.innerHTML='讀取失敗,可能是網路不穩。<br><button id="again">再試一次</button><a href="'+API+'">改用原本的網址</a>';
+    document.getElementById('again').onclick=function(){ if(isLogin) location.replace(location.pathname); else location.reload(); };
+  }
+  function load(n){
+    fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({gw:1,op:'page',p:p}),credentials:'omit',redirect:'follow'})
+      .then(function(r){ return r.text(); })
+      .then(function(t){ if(t.indexOf('<!DOCTYPE html><html><head><meta charset="UTF-8">')!==0||t.indexOf('INIT_AUTH')<0) throw new Error('bad'); show(t); })
+      .catch(function(){ if(n>0&&!isLogin) setTimeout(function(){ load(n-1); },1200); else fail(); });
+  }
+  setTimeout(function(){ var m=document.getElementById('m'); if(m&&m.textContent==='讀取中…') m.textContent='讀取中,請稍候…'; },6000);
+  load(2);
+})();
+</script>
+</body>
+</html>
