@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>調貨表</title>
+<style>body{margin:0;background:#14213d;color:#fff;font:18px/1.6 "Microsoft JhengHei","PingFang TC",sans-serif}p{padding:28px 20px;margin:0}button{font:inherit;padding:8px 20px}</style>
+</head>
+<body>
+<p id="m">讀取中…</p>
+<script>
+function shim(){
+  var URL_='https://script.google.com/macros/s/AKfycbzDBNBm1iXW7Y0al86XUJLHLeG3BDdcaqt2bFZq5iUMa_y8PigTURUmGdcr3q2XGbJy/exec';
+  function post(b){return fetch(URL_,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)}).then(function(r){return r.json()}).then(function(o){if(!o.ok)throw new Error(o.err||'連線失敗');return o.r})}
+  function run(ok,bad){return{withSuccessHandler:function(f){return run(f,bad)},withFailureHandler:function(f){return run(ok,f)},
+    getData:function(){go('getData',arguments)},login:function(){go('login',arguments)},hideBill:function(){go('hideBill',arguments)}};
+    function go(n,a){post({gw:1,op:'call',fn:n,a:[].slice.call(a)}).then(function(r){if(ok)ok(r)},function(e){if(bad)bad(e)})}}
+  window.__post=post;window.google={script:{run:run()}};
+}
+shim();
+__post({gw:1,op:'page'}).then(function(h){
+  var s='<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><script>('+shim+')()<\/script>';
+  h=h.replace(/<title>[^<]*<\/title>/i,'<title>調貨表</title>');
+  h=h.replace(/<head[^>]*>/i,function(x){return x+s});
+  document.open();document.write(h);document.close();
+}).catch(function(){
+  document.getElementById('m').innerHTML='連不上，請檢查網路。<br><button onclick="location.reload()">再試一次</button>';
+});
+</script>
+</body>
+</html>
